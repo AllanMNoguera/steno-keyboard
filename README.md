@@ -8,7 +8,9 @@ Lessons, added words and settings are saved in each visitor's own browser.
 
 ## License
 
-Free to use, change and share under the GNU General Public License, version 2 or (at your option) any later version. If you share a modified version, share it under the same license. The full text is in `LICENSE`.
+Copyright (C) 2026 Allan Noguera
+
+Free to use, change and share under the GNU General Public License, version 2 or (at your option) any later version. If you share a modified version, share it under the same license. It comes with no warranty. The full text is in `LICENSE`.
 
 ## Credits
 
