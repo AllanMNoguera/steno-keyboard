@@ -909,18 +909,19 @@ function writeStroke(set, s){
 // splits one entry into pieces: plain text and Plover's formatting commands
 function atoms(out){
   const res = [], re = /\{([^{}]*)\}|([^{}]+)/g; let m;
+  if (/^[.,?!:;]$/.test(out.trim())) out = `{${out.trim()}}`;   // a word entry that is only a punctuation mark
   while ((m = re.exec(out))){
-    if (m[2] !== undefined){ res.push({t:m[2]}); continue; }
+    if (m[2] !== undefined){ const t = m[2].trim(); if (t) res.push({t}); continue; }
     let c = m[1];
     if (c === "") continue;
     if (c === "-|"){ res.push({cap:true}); continue; }
     if (c === ">"){ res.push({lower:true}); continue; }
     if (c === "<"){ res.push({upper:true}); continue; }
     if (/^\*[-<>|]/.test(c) || c[0] === "#" || /^(plover|mode):/i.test(c)) continue;
-    if (/^[.?!]$/.test(c)){ res.push({t:c, before:true, capAfter:true}); continue; }
-    if (/^[,:;]$/.test(c)){ res.push({t:c, before:true}); continue; }
+    if (/^[.?!]$/.test(c)){ res.push({t:c, before:true, capAfter:true, punct:true}); continue; }
+    if (/^[,:;]$/.test(c)){ res.push({t:c, before:true, punct:true}); continue; }
     if (c[0] === "&"){ res.push({t:c.slice(1), fs:true}); continue; }
-    if (c.startsWith("~|")) c = c.slice(2);
+    c = c.replace(/^(\^?)~\|/, "$1");   // Plover's "keep the case" marker, as in {^~|"}
     let before = false, after = false;
     if (c.startsWith("^")){ before = true; c = c.slice(1); }
     if (c.endsWith("^")){ after = true; c = c.slice(0,-1); }
@@ -930,15 +931,15 @@ function atoms(out){
 }
 function docText(){
   const out = [];
-  let noSpace = true, cap = true, lower = false, upper = false, lastFS = false;
+  let noSpace = true, cap = true, lower = false, upper = false, lastFS = false, afterPunct = false;
   doc.forEach((item, i) => {
     if (item.out === null){
       out.push({text:(noSpace ? "" : " ") + item.strokes.join("/"), raw:true, i});
-      noSpace = false; cap = false; lastFS = false; return;
+      noSpace = false; cap = false; lastFS = false; afterPunct = false; return;
     }
     for (const a of atoms(item.out)){
       if (a.t === undefined){ if (a.cap){ cap = true; lower = false; } if (a.lower){ lower = true; cap = false; } if (a.upper) upper = true; continue; }
-      if (a.t === ""){ if (a.before || a.after) noSpace = true; continue; }
+      if (a.t === ""){ if (a.before || a.after){ noSpace = true; afterPunct = false; } continue; }
       let t = a.t;
       if (/[A-Za-z]/.test(t)){
         if (upper) t = t.toUpperCase();
@@ -946,10 +947,13 @@ function docText(){
         else if (lower) t = t.replace(/[A-Za-z]/, c => c.toLowerCase());
         cap = lower = upper = false;
       }
-      const glued = noSpace || a.before || (a.fs && lastFS) || t.startsWith("\n");
-      out.push({text:(glued ? "" : " ") + t, i});
+      // an ending can't attach to punctuation, so it starts a new word there
+      const attaches = a.before && !(afterPunct && /^[A-Za-z0-9]/.test(t));
+      const glued = noSpace || attaches || (a.fs && lastFS) || t.startsWith("\n");
+      out.push({text:(glued ? "" : " ") + t, i, punct:!!a.punct});
       noSpace = !!a.after || t.endsWith("\n");
       lastFS = !!a.fs;
+      afterPunct = !!a.punct;
       if (a.capAfter) cap = true;
     }
   });
@@ -972,6 +976,8 @@ function renderDoc(){
       sp.title = "Tap to add this as a word"; box.appendChild(sp);
     } else box.append(p.text);
   }
+  // show the space after punctuation right away, before the next word arrives
+  if (parts.length && parts[parts.length-1].punct) box.append(" ");
   const c = document.createElement("span"); c.className = "caret"; box.appendChild(c);
   $("doc").scrollTop = $("doc").scrollHeight;
   stats();
