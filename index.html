@@ -307,6 +307,13 @@ main.solo .tape{display:none}
         <label><input type="radio" name="edge" value="large">Large</label>
       </div>
     </div>
+    <div class="field">Point and comma strokes P-P and W-B
+      <small>In free writing. “Sentence” adds a space after them and joins only between digits, as in 3.5. “Always join” works like Plover, as in example.com. TP-PL and KW-BG are always a normal period and comma.</small>
+      <div class="seg">
+        <label><input type="radio" name="point" value="sentence" checked>Sentence</label>
+        <label><input type="radio" name="point" value="join">Always join</label>
+      </div>
+    </div>
     <div class="field">Size on this device
       <small>You can also drag the handle above the keyboard, or the one between the two panels. Sizes are kept separately on each device.</small>
       <label class="range">Height <input type="range" id="kb-h" min="25" max="80" step="1"><output id="kb-h-out"></output></label>
@@ -907,6 +914,7 @@ function writeStroke(set, s){
   renderDoc();
 }
 // splits one entry into pieces: plain text and Plover's formatting commands
+let pointMode = lsGet("steno-point") === "join" ? "join" : "sentence";
 function atoms(out){
   const res = [], re = /\{([^{}]*)\}|([^{}]+)/g; let m;
   if (/^[.,?!:;]$/.test(out.trim())) out = `{${out.trim()}}`;   // a word entry that is only a punctuation mark
@@ -922,8 +930,8 @@ function atoms(out){
     if (/^[,:;]$/.test(c)){ res.push({t:c, before:true, punct:true}); continue; }
     if (c[0] === "&"){ res.push({t:c.slice(1), fs:true}); continue; }
     // Plover's joining point and comma (P-P, W-B…) are easy to hit by missing a finger of TP-PL or KW-BG,
-    // so here they are ordinary punctuation that joins only between digits, as in 3.5
-    if (/^\^[.,]\^$/.test(c)){ res.push({t:c[1], before:true, capAfter:c[1] === ".", punct:true, numeric:true}); continue; }
+    // so by default they are ordinary punctuation that joins only between digits, as in 3.5 (see Settings)
+    if (pointMode === "sentence" && /^\^[.,]\^$/.test(c)){ res.push({t:c[1], before:true, capAfter:c[1] === ".", punct:true, numeric:true}); continue; }
     c = c.replace(/^(\^?)~\|/, "$1");   // Plover's "keep the case" marker, as in {^~|"}
     let before = false, after = false;
     if (c.startsWith("^")){ before = true; c = c.slice(1); }
@@ -1566,6 +1574,10 @@ $("settings-btn").addEventListener("click", openSettings);
 $("settings-done").addEventListener("click", closeSettings);
 $("settings").addEventListener("click", e => { if (e.target === $("settings")) closeSettings(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("settings").hidden) closeSettings(); });
+document.querySelectorAll('input[name=point]').forEach(r => {
+  r.checked = r.value === pointMode;
+  r.addEventListener("change", () => { pointMode = r.value; lsSet("steno-point", pointMode); if (ex.kind === "free") renderDoc(); });
+});
 document.querySelectorAll('input[name=edge]').forEach(r => {
   r.checked = r.value === edge;
   r.addEventListener("change", () => { edge = r.value; lsSet("steno-edge", edge); });
