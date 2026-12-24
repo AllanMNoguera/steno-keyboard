@@ -921,6 +921,9 @@ function atoms(out){
     if (/^[.?!]$/.test(c)){ res.push({t:c, before:true, capAfter:true, punct:true}); continue; }
     if (/^[,:;]$/.test(c)){ res.push({t:c, before:true, punct:true}); continue; }
     if (c[0] === "&"){ res.push({t:c.slice(1), fs:true}); continue; }
+    // Plover's joining point and comma (P-P, W-B…) are easy to hit by missing a finger of TP-PL or KW-BG,
+    // so here they are ordinary punctuation that joins only between digits, as in 3.5
+    if (/^\^[.,]\^$/.test(c)){ res.push({t:c[1], before:true, capAfter:c[1] === ".", punct:true, numeric:true}); continue; }
     c = c.replace(/^(\^?)~\|/, "$1");   // Plover's "keep the case" marker, as in {^~|"}
     let before = false, after = false;
     if (c.startsWith("^")){ before = true; c = c.slice(1); }
@@ -931,16 +934,18 @@ function atoms(out){
 }
 function docText(){
   const out = [];
-  let noSpace = true, cap = true, lower = false, upper = false, lastFS = false, afterPunct = false;
+  let noSpace = true, cap = true, lower = false, upper = false, lastFS = false, afterPunct = false, inNumber = false;
   doc.forEach((item, i) => {
     if (item.out === null){
       out.push({text:(noSpace ? "" : " ") + item.strokes.join("/"), raw:true, i});
-      noSpace = false; cap = false; lastFS = false; afterPunct = false; return;
+      noSpace = false; cap = false; lastFS = false; afterPunct = false; inNumber = false; return;
     }
     for (const a of atoms(item.out)){
       if (a.t === undefined){ if (a.cap){ cap = true; lower = false; } if (a.lower){ lower = true; cap = false; } if (a.upper) upper = true; continue; }
       if (a.t === ""){ if (a.before || a.after){ noSpace = true; afterPunct = false; } continue; }
       let t = a.t;
+      if (inNumber && /^\d/.test(t)){ noSpace = true; cap = false; }
+      inNumber = !!a.numeric && out.length > 0 && /\d$/.test(out[out.length-1].text);
       if (/[A-Za-z]/.test(t)){
         if (upper) t = t.toUpperCase();
         else if (cap) t = t.replace(/[A-Za-z]/, c => c.toUpperCase());
